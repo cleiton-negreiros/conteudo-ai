@@ -1,0 +1,156 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String   @id @default(cuid())
+  name          String?
+  email         String?  @unique
+  emailVerified DateTime?
+  image         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  accounts Account[]
+  sessions Session[]
+
+  ideas     Idea[]
+  scripts   Script[]
+  carousels CarouselPost[]
+  posts     PublishedPost[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Idea {
+  id            String   @id @default(cuid())
+  title         String
+  description   String   @db.Text
+  niche         String?
+  angle         String?
+  targetAudience String?
+  status        String   @default("draft") // draft | refining | refined | approved | converted
+  source        String   @default("manual") // manual | trend | scraped
+  tags          String[] @default([])
+  parentId      String?
+  parent        Idea?    @relation("IdeaTree", fields: [parentId], references: [id])
+  children      Idea[]   @relation("IdeaTree")
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  scripts  Script[]
+}
+
+model Script {
+  id         String   @id @default(cuid())
+  title      String
+  content    Json     @default("[]") // JSON array of sections
+  structure  Json?    // JSON: { intro, development, conclusion }
+  tone       String?
+  wordCount  Int?
+  status     String   @default("draft") // draft | completed
+  version    Int      @default(1)
+  ideaId     String?
+  idea       Idea?    @relation(fields: [ideaId], references: [id], onDelete: SetNull)
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  carousels  CarouselPost[]
+}
+
+model CarouselPost {
+  id            String   @id @default(cuid())
+  slides        Json     @default("[]") // JSON array of slides
+  templateId    String?
+  designConfig  Json     @default("{}")
+  exportUrl     String?
+  status        String   @default("draft") // draft | completed
+  scriptId      String?
+  script        Script?  @relation(fields: [scriptId], references: [id], onDelete: SetNull)
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Transcription {
+  id              String   @id @default(cuid())
+  videoUrl        String
+  transcript      Json     @default("[]") // [{ start, end, text }]
+  summary         String?  @db.Text
+  seoKeywords     String[] @default([])
+  suggestedTitle  String?
+  durationSeconds Int?
+  status          String   @default("processing") // processing | completed | failed
+  userId          String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model PublishedPost {
+  id             String   @id @default(cuid())
+  sourceId       String
+  sourceType     String   // script | carousel | video
+  socialPlatform String   // linkedin | instagram | youtube | tiktok
+  postUrl        String?
+  scheduledAt    DateTime?
+  publishedAt    DateTime?
+  performance    Json     @default("{}")
+  status         String   @default("draft") // draft | scheduled | published | failed
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model Trend {
+  id            String   @id @default(cuid())
+  source        String   // youtube | google | reddit
+  keyword       String
+  volume        Int?
+  sentiment     String?
+  relatedTopics String[] @default([])
+  collectedAt   DateTime @default(now())
+}
